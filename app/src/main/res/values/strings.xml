@@ -246,6 +246,10 @@
     <string name="core_warning">Ядро — это программа с правами всего приложения: ей доступны твои файлы и сохранённые входы. Добавляй ядра только из надёжных источников.</string>
     <string name="core_added">Добавлено: %1$s</string>
     <string name="core_error_offline">Включён офлайн-режим. Выключи его в настройках.</string>
-    <string name="core_error_network">Не удалось скачать. Проверь интернет и попробуй ещё раз.</string>
+    <string name="core_error_network">Не удалось скачать: сервер libretro не отвечает или его блокирует сеть. Попробуй другую сеть или VPN, либо скачай в браузере и нажми «Добавить из файла».</string>
+    <string name="core_error_storage">Не удалось сохранить ядро. Проверь свободное место.</string>
+    <string name="core_error_detail">Причина: %1$s</string>
+    <string name="core_browser">Открыть в браузере</string>
+    <string name="core_browser_named">Скачать ядро %1$s в браузере</string>
     <string name="core_error_file">Не подходит: нужно ядро arm64 из знакомых приложению (.so или .zip).</string>
 </resources>

@@ -18,6 +18,7 @@ import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -90,7 +91,16 @@ object CoreFiles {
     }
 }
 
-enum class CoreError { Offline, Network, BadFile }
+enum class CoreError { Offline, Network, Storage, BadFile }
+
+/** [detail] — техническая причина, чтобы отличить блокировку сервера от нехватки места. */
+data class CoreFailure(val error: CoreError, val detail: String? = null)
+
+/** Сбой на стороне сети: в отличие от записи на диск, загрузку стоит повторить. */
+private class NetworkException(message: String, cause: Throwable? = null) : IOException(message, cause)
+
+private const val ATTEMPTS = 2
+private const val RETRY_DELAY_MS = 1_500L
 
 /**
  * Ядра пользователя. В APK их нет: они скачиваются с libretro или добавляются из файла
@@ -109,8 +119,8 @@ class CoreStore @Inject constructor(@ApplicationContext private val context: Con
     private val progressState = MutableStateFlow(emptyMap<Core, Float>())
     val progress: StateFlow<Map<Core, Float>> = progressState.asStateFlow()
 
-    private val errorState = MutableStateFlow(emptyMap<Core, CoreError>())
-    val errors: StateFlow<Map<Core, CoreError>> = errorState.asStateFlow()
+    private val errorState = MutableStateFlow(emptyMap<Core, CoreFailure>())
+    val errors: StateFlow<Map<Core, CoreFailure>> = errorState.asStateFlow()
 
     fun path(core: Core): String = File(dir, core.library).path
 
@@ -128,41 +138,62 @@ class CoreStore @Inject constructor(@ApplicationContext private val context: Con
         if (core in progressState.value) return
         errorState.update { it - core }
         if (Network.isOffline) {
-            errorState.update { it + (core to CoreError.Offline) }
+            errorState.update { it + (core to CoreFailure(CoreError.Offline)) }
             return
         }
         progressState.update { it + (core to -1f) }
         scope.launch {
             val archive = File(context.cacheDir, core.archive)
-            val error = try {
-                fetch(core, archive)
+            val failure = try {
+                fetchWithRetry(core, archive)
                 val done = archive.inputStream().use { CoreFiles.install(it, core.archive, dir) }
-                if (core in done) null else CoreError.BadFile
-            } catch (_: IOException) {
-                CoreError.Network
+                if (core in done) null else CoreFailure(CoreError.BadFile)
+            } catch (e: NetworkException) {
+                CoreFailure(CoreError.Network, e.message)
+            } catch (e: IOException) {
+                CoreFailure(CoreError.Storage, describe(e))
             } finally {
                 archive.delete()
             }
             installedState.value = scan()
             progressState.update { it - core }
-            if (error != null) errorState.update { it + (core to error) }
+            if (failure != null) errorState.update { it + (core to failure) }
         }
     }
 
+    private suspend fun fetchWithRetry(core: Core, target: File) {
+        repeat(ATTEMPTS - 1) {
+            try {
+                return fetch(core, target)
+            } catch (_: NetworkException) {
+                progressState.update { it + (core to -1f) }
+                delay(RETRY_DELAY_MS)
+            }
+        }
+        fetch(core, target)
+    }
+
     private suspend fun fetch(core: Core, target: File) {
-        val connection = URL(CoreFiles.url(core)).openConnection() as HttpURLConnection
+        var done = 0L
+        // Всё, что читается из сети, заворачиваем отдельно: ошибки записи — не сетевые.
+        fun <T> network(block: () -> T): T = try {
+            block()
+        } catch (e: IOException) {
+            throw NetworkException("${describe(e)} · получено ${done / 1024} КБ", e)
+        }
+        val connection = network { URL(CoreFiles.url(core)).openConnection() as HttpURLConnection }
         connection.connectTimeout = 15_000
         connection.readTimeout = 30_000
         try {
-            if (connection.responseCode != HttpURLConnection.HTTP_OK) throw IOException("HTTP ${connection.responseCode}")
+            val code = network { connection.responseCode }
+            if (code != HttpURLConnection.HTTP_OK) throw NetworkException("HTTP $code")
             val total = connection.contentLengthLong
-            connection.inputStream.use { input ->
+            network { connection.inputStream }.use { input ->
                 target.outputStream().use { out ->
                     val chunk = ByteArray(64 * 1024)
-                    var done = 0L
                     while (true) {
                         coroutineContext.ensureActive()
-                        val read = input.read(chunk)
+                        val read = network { input.read(chunk) }
                         if (read < 0) break
                         out.write(chunk, 0, read)
                         done += read
@@ -174,6 +205,9 @@ class CoreStore @Inject constructor(@ApplicationContext private val context: Con
             connection.disconnect()
         }
     }
+
+    private fun describe(e: IOException): String =
+        listOfNotNull(e.javaClass.simpleName, e.message).joinToString(": ")
 
     /** Файл .so или .zip, выбранный пользователем. */
     suspend fun import(uri: Uri): List<Core> = withContext(Dispatchers.IO) {
