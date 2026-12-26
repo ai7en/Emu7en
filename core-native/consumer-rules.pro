@@ -1,0 +1,1 @@
+-keep class com.ai7en.emu7en.core.NativeBridge { *; }

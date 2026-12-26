@@ -1,0 +1,10 @@
+.gradle/
+build/
+.cxx/
+local.properties
+third_party/
+app/src/main/jniLibs/
+app/src/main/assets/licenses/
+app/src/main/assets/skins/
+*.keystore
+app/src/main/assets/meta/

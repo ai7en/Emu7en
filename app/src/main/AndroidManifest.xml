@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Только для папки Emu7en, которую пользователь включает в настройках. -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+
+    <application
+        android:enableOnBackInvokedCallback="true"
+        android:name=".App"
+        android:allowBackup="true"
+        android:icon="@drawable/ic_launcher"
+        android:label="@string/app_name"
+        android:theme="@style/Theme.Emu7en">
+
+        <activity
+            android:name=".library.MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".player.PlayerActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density"
+            android:exported="true"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:host="*" />
+                <data android:mimeType="*/*" />
+                <data android:pathSuffix=".gb" />
+                <data android:pathPattern=".*\\.gb" />
+                <data android:pathPattern=".*\\..*\\.gb" />
+                <data android:pathPattern=".*\\..*\\..*\\.gb" />
+                <data android:pathSuffix=".GB" />
+                <data android:pathPattern=".*\\.GB" />
+                <data android:pathPattern=".*\\..*\\.GB" />
+                <data android:pathPattern=".*\\..*\\..*\\.GB" />
+                <data android:pathSuffix=".gbc" />
+                <data android:pathPattern=".*\\.gbc" />
+                <data android:pathPattern=".*\\..*\\.gbc" />
+                <data android:pathPattern=".*\\..*\\..*\\.gbc" />
+                <data android:pathSuffix=".GBC" />
+                <data android:pathPattern=".*\\.GBC" />
+                <data android:pathPattern=".*\\..*\\.GBC" />
+                <data android:pathPattern=".*\\..*\\..*\\.GBC" />
+                <data android:pathSuffix=".dmg" />
+                <data android:pathPattern=".*\\.dmg" />
+                <data android:pathPattern=".*\\..*\\.dmg" />
+                <data android:pathPattern=".*\\..*\\..*\\.dmg" />
+                <data android:pathSuffix=".DMG" />
+                <data android:pathPattern=".*\\.DMG" />
+                <data android:pathPattern=".*\\..*\\.DMG" />
+                <data android:pathPattern=".*\\..*\\..*\\.DMG" />
+                <data android:pathSuffix=".gba" />
+                <data android:pathPattern=".*\\.gba" />
+                <data android:pathPattern=".*\\..*\\.gba" />
+                <data android:pathPattern=".*\\..*\\..*\\.gba" />
+                <data android:pathSuffix=".GBA" />
+                <data android:pathPattern=".*\\.GBA" />
+                <data android:pathPattern=".*\\..*\\.GBA" />
+                <data android:pathPattern=".*\\..*\\..*\\.GBA" />
+                <data android:pathSuffix=".nes" />
+                <data android:pathPattern=".*\\.nes" />
+                <data android:pathPattern=".*\\..*\\.nes" />
+                <data android:pathPattern=".*\\..*\\..*\\.nes" />
+                <data android:pathSuffix=".NES" />
+                <data android:pathPattern=".*\\.NES" />
+                <data android:pathPattern=".*\\..*\\.NES" />
+                <data android:pathPattern=".*\\..*\\..*\\.NES" />
+                <data android:pathSuffix=".sfc" />
+                <data android:pathPattern=".*\\.sfc" />
+                <data android:pathPattern=".*\\..*\\.sfc" />
+                <data android:pathPattern=".*\\..*\\..*\\.sfc" />
+                <data android:pathSuffix=".SFC" />
+                <data android:pathPattern=".*\\.SFC" />
+                <data android:pathPattern=".*\\..*\\.SFC" />
+                <data android:pathPattern=".*\\..*\\..*\\.SFC" />
+                <data android:pathSuffix=".smc" />
+                <data android:pathPattern=".*\\.smc" />
+                <data android:pathPattern=".*\\..*\\.smc" />
+                <data android:pathPattern=".*\\..*\\..*\\.smc" />
+                <data android:pathSuffix=".SMC" />
+                <data android:pathPattern=".*\\.SMC" />
+                <data android:pathPattern=".*\\..*\\.SMC" />
+                <data android:pathPattern=".*\\..*\\..*\\.SMC" />
+                <data android:pathSuffix=".md" />
+                <data android:pathPattern=".*\\.md" />
+                <data android:pathPattern=".*\\..*\\.md" />
+                <data android:pathPattern=".*\\..*\\..*\\.md" />
+                <data android:pathSuffix=".MD" />
+                <data android:pathPattern=".*\\.MD" />
+                <data android:pathPattern=".*\\..*\\.MD" />
+                <data android:pathPattern=".*\\..*\\..*\\.MD" />
+                <data android:pathSuffix=".gen" />
+                <data android:pathPattern=".*\\.gen" />
+                <data android:pathPattern=".*\\..*\\.gen" />
+                <data android:pathPattern=".*\\..*\\..*\\.gen" />
+                <data android:pathSuffix=".GEN" />
+                <data android:pathPattern=".*\\.GEN" />
+                <data android:pathPattern=".*\\..*\\.GEN" />
+                <data android:pathPattern=".*\\..*\\..*\\.GEN" />
+                <data android:pathSuffix=".smd" />
+                <data android:pathPattern=".*\\.smd" />
+                <data android:pathPattern=".*\\..*\\.smd" />
+                <data android:pathPattern=".*\\..*\\..*\\.smd" />
+                <data android:pathSuffix=".SMD" />
+                <data android:pathPattern=".*\\.SMD" />
+                <data android:pathPattern=".*\\..*\\.SMD" />
+                <data android:pathPattern=".*\\..*\\..*\\.SMD" />
+                <data android:pathSuffix=".sms" />
+                <data android:pathPattern=".*\\.sms" />
+                <data android:pathPattern=".*\\..*\\.sms" />
+                <data android:pathPattern=".*\\..*\\..*\\.sms" />
+                <data android:pathSuffix=".SMS" />
+                <data android:pathPattern=".*\\.SMS" />
+                <data android:pathPattern=".*\\..*\\.SMS" />
+                <data android:pathPattern=".*\\..*\\..*\\.SMS" />
+                <data android:pathSuffix=".gg" />
+                <data android:pathPattern=".*\\.gg" />
+                <data android:pathPattern=".*\\..*\\.gg" />
+                <data android:pathPattern=".*\\..*\\..*\\.gg" />
+                <data android:pathSuffix=".GG" />
+                <data android:pathPattern=".*\\.GG" />
+                <data android:pathPattern=".*\\..*\\.GG" />
+                <data android:pathPattern=".*\\..*\\..*\\.GG" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".settings.SettingsActivity" />
+
+        <receiver
+            android:name=".ContinueWidgetProvider"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/continue_widget" />
+        </receiver>
+    </application>
+</manifest>

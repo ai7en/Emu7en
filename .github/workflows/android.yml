@@ -1,0 +1,76 @@
+name: Android CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.3.1
+
+      - name: Install NDK and CMake
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358" "cmake;3.22.1" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - name: Fetch game metadata
+        run: bash cores/fetch_meta.sh
+
+      - name: Fetch rcheevos
+        run: bash cores/fetch_rcheevos.sh
+
+      - name: Unit tests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Проверки с обращением к чужим серверам — только в приватном репозитории.
+          if [ "${{ github.event.repository.private }}" = "true" ]; then export COVER_SMOKE=1 CORE_SMOKE=1; fi
+          gradle :app:testDebugUnitTest --rerun --stacktrace --no-daemon
+
+      - name: Inspect libretro cores
+        run: |
+          for f in app/build/cores-check/*.so; do
+            [ -f "$f" ] || continue
+            echo "== ${f##*/}"; readelf -d "$f" | grep NEEDED || true
+          done
+
+      - name: Compile shaders
+        run: |
+          sudo apt-get install -y glslang-tools > /dev/null || (sudo apt-get update > /dev/null && sudo apt-get install -y glslang-tools > /dev/null)
+          for f in app/build/shaders-check/*.frag; do echo "shader: ${f##*/}"; glslangValidator -S frag "$f"; done
+          test "$(ls app/build/shaders-check/*.frag | wc -l)" -gt 3 # все встроенные шейдеры попали в проверку
+
+      - name: Build debug APK
+        run: gradle :app:assembleDebug --stacktrace
+
+      - name: Check native libs
+        run: |
+          unzip -l app/build/outputs/apk/debug/*.apk | grep "\.so"
+          # Ядра, чужие скины и шейдеры в APK не входят: пользователь добавляет их сам.
+          test "$(unzip -Z1 app/build/outputs/apk/debug/*.apk | grep -c "_libretro")" -eq 0
+          test "$(unzip -Z1 app/build/outputs/apk/debug/*.apk | grep -c '^assets/skins/')" -eq 0
+          test "$(unzip -Z1 app/build/outputs/apk/debug/*.apk | grep -c "^assets/meta/.*\.tsv$")" -eq 8
+          unzip -Z1 app/build/outputs/apk/debug/*.apk | grep '^assets/'
+
+      # Готовые APK выдаёт только приватный репозиторий.
+      - uses: actions/upload-artifact@v4
+        if: github.event.repository.private
+        with:
+          name: emu7en-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
