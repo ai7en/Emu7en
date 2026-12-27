@@ -135,7 +135,7 @@ class CoreStore @Inject constructor(@ApplicationContext private val context: Con
 
     /** Загрузка продолжается, даже если экран закрыли. */
     fun download(core: Core) {
-        if (core in progressState.value) return
+        if (!core.onServer || core in progressState.value) return
         errorState.update { it - core }
         if (Network.isOffline) {
             errorState.update { it + (core to CoreFailure(CoreError.Offline)) }

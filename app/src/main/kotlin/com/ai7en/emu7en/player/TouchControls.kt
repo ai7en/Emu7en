@@ -1,6 +1,7 @@
 package com.ai7en.emu7en.player
 
 import android.view.HapticFeedbackConstants
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -19,6 +20,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -47,7 +50,17 @@ data class ControlStyle(val scale: Float, val opacity: Float, val vibration: Boo
 private val Fill = Color(0x33FFFFFF)
 private val Edge = Color(0x80FFFFFF)
 
-private data class FaceButton(val label: String, val mask: Int, val alignment: Alignment, val size: Int)
+private data class FaceButton(
+    val label: String,
+    val mask: Int,
+    val alignment: Alignment,
+    val size: Int,
+    val glyph: List<String>? = null,
+)
+
+/** Значки кнопок из шрифта PICO-8 (CC0): такими же игры пишут подсказки. */
+private val Pico8O = listOf(".XXXXX.", "XX...XX", "XX.X.XX", "XX...XX", ".XXXXX.")
+private val Pico8X = listOf(".XXXXX.", "XX.X.XX", "XXX.XXX", "XX.X.XX", ".XXXXX.")
 
 /** Расположение кнопок повторяет геймпад консоли. */
 private fun faceButtons(console: Console): List<FaceButton> = when (console) {
@@ -56,6 +69,14 @@ private fun faceButtons(console: Console): List<FaceButton> = when (console) {
         FaceButton("Y", Pad.Y, Alignment.CenterStart, 56),
         FaceButton("A", Pad.A, Alignment.CenterEnd, 56),
         FaceButton("B", Pad.B, Alignment.BottomCenter, 56),
+    )
+    Console.PCE -> listOf(
+        FaceButton("II", Pad.B, Alignment.BottomStart, 72),
+        FaceButton("I", Pad.A, Alignment.TopEnd, 72),
+    )
+    Console.PICO8 -> listOf(
+        FaceButton("O", Pad.B, Alignment.BottomStart, 72, Pico8O),
+        FaceButton("X", Pad.A, Alignment.TopEnd, 72, Pico8X),
     )
     else -> listOf(
         FaceButton("B", Pad.B, Alignment.BottomStart, 72),
@@ -86,7 +107,10 @@ fun TouchControls(
             } else {
                 Box(Modifier.size((156 * scale).dp)) {
                     faceButtons(console).forEach {
-                        PadButton(it.label, it.mask, input, style.vibration, CircleShape, Modifier.align(it.alignment).size(scaled(it.size)))
+                        PadButton(
+                            it.label, it.mask, input, style.vibration, CircleShape,
+                            Modifier.align(it.alignment).size(scaled(it.size)), it.glyph,
+                        )
                     }
                 }
             }
@@ -101,8 +125,16 @@ fun TouchControls(
         }
         Movable("system", Alignment.BottomCenter, editor) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                PadButton("SELECT", Pad.SELECT, input, style.vibration, pill, Modifier.size(scaled(84), scaled(48)))
-                PadButton("START", Pad.START, input, style.vibration, pill, Modifier.size(scaled(84), scaled(48)))
+                // У PICO-8 кнопки Select нет, а Start открывает паузу.
+                if (console != Console.PICO8) {
+                    PadButton("SELECT", Pad.SELECT, input, style.vibration, pill, Modifier.size(scaled(84), scaled(48)))
+                }
+                val start = when (console) {
+                    Console.PCE -> "RUN"
+                    Console.PICO8 -> "PAUSE"
+                    else -> "START"
+                }
+                PadButton(start, Pad.START, input, style.vibration, pill, Modifier.size(scaled(84), scaled(48)))
             }
         }
     }
@@ -145,6 +177,7 @@ private fun PadButton(
     vibration: Boolean,
     shape: Shape,
     modifier: Modifier,
+    glyph: List<String>? = null,
 ) {
     val view = LocalView.current
     val scope = rememberCoroutineScope()
@@ -179,7 +212,19 @@ private fun PadButton(
             },
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, color = Color.White)
+        if (glyph == null) {
+            Text(label, color = Color.White)
+        } else {
+            // TalkBack читает label из contentDescription, здесь только рисунок.
+            Canvas(Modifier.size(28.dp, 20.dp)) {
+                val cell = size.width / glyph.first().length
+                glyph.forEachIndexed { row, line ->
+                    line.forEachIndexed { column, dot ->
+                        if (dot == 'X') drawRect(Color.White, Offset(column * cell, row * cell), Size(cell, cell))
+                    }
+                }
+            }
+        }
     }
 }
 

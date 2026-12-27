@@ -1,5 +1,10 @@
 package com.ai7en.emu7en.settings
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.ScrollState
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import com.ai7en.emu7en.data.CrashLog
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
@@ -77,6 +82,13 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import kotlin.math.roundToInt
+
+private enum class SettingsTab(val title: Int) {
+    Look(R.string.tab_look),
+    Controls(R.string.tab_controls),
+    Files(R.string.tab_files),
+    Other(R.string.tab_other),
+}
 
 @AndroidEntryPoint
 class SettingsActivity : ComponentActivity() {
@@ -198,7 +210,16 @@ class SettingsActivity : ComponentActivity() {
                 dismissButton = { TextButton(onClick = { coreWarning = false }) { Text(stringResource(R.string.cancel)) } },
             )
         }
+        val exportLog = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+            if (uri != null) {
+                scope.launch {
+                    val ok = withContext(Dispatchers.IO) { CrashLog.export(this@SettingsActivity, uri) }
+                    toast(if (ok) getString(R.string.done) else null)
+                }
+            }
+        }
         var imported by remember { mutableStateOf(0) }
+        var tab by rememberSaveable { mutableStateOf(SettingsTab.Look) }
         var restore by remember { mutableStateOf<Uri?>(null) }
         val exportSaves = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
             if (uri != null) {
@@ -244,11 +265,8 @@ class SettingsActivity : ComponentActivity() {
             }
         }
         GlassBackground {
-            Column(
-                Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(24.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+                Row(Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     FilledTonalIconButton(onClick = ::finish) {
                         Icon(Icons.Rounded.ArrowBack, stringResource(R.string.back))
                     }
@@ -258,195 +276,245 @@ class SettingsActivity : ComponentActivity() {
                         modifier = Modifier.padding(start = 12.dp),
                     )
                 }
-                Section(R.string.appearance) {
-                    val themes = mapOf(
-                        ThemeMode.System to stringResource(R.string.theme_system),
-                        ThemeMode.Light to stringResource(R.string.theme_light),
-                        ThemeMode.Dark to stringResource(R.string.theme_dark),
-                        ThemeMode.Amoled to "AMOLED",
-                        ThemeMode.Relief to stringResource(R.string.theme_relief),
-                        ThemeMode.ReliefNight to stringResource(R.string.theme_relief_night),
-                    )
-                    Chips(ThemeMode.entries, current.theme, { themes.getValue(it) }) { value ->
-                        settings.update { it.copy(theme = value) }
-                    }
-                    Toggle(R.string.wallpaper_colors, current.wallpaperColors) { value ->
-                        settings.update { it.copy(wallpaperColors = value) }
-                    }
-                }
-                Section(R.string.stats) { StatsBlock() }
-                Section(R.string.library) {
-                    Toggle(R.string.hide_duplicates, current.hideDuplicates) { value ->
-                        settings.update { it.copy(hideDuplicates = value) }
-                    }
-                    Text(stringResource(R.string.hide_duplicates_hint), style = MaterialTheme.typography.bodySmall)
-                    Percent(R.string.icon_size, current.iconScale, com.ai7en.emu7en.data.IconScales) { value ->
-                        settings.update { it.copy(iconScale = value) }
-                    }
-                    Text(stringResource(R.string.list_plate))
-                    Chips(
-                        com.ai7en.emu7en.data.ListPlate.entries,
-                        current.listPlate,
-                        {
-                            getString(
-                                when (it) {
-                                    com.ai7en.emu7en.data.ListPlate.Soft -> R.string.plate_soft
-                                    com.ai7en.emu7en.data.ListPlate.Relief -> R.string.plate_relief
-                                    com.ai7en.emu7en.data.ListPlate.Console -> R.string.plate_console
-                                    com.ai7en.emu7en.data.ListPlate.Glass -> R.string.plate_glass
-                                },
-                            )
-                        },
-                    ) { value -> settings.update { it.copy(listPlate = value) } }
-                }
-                Section(R.string.video) {
-                    Text(stringResource(R.string.aspect_title), style = MaterialTheme.typography.titleSmall)
-                    val aspectNames = Aspect.entries.associateWith { com.ai7en.emu7en.player.aspectLabel(it) }
-                    Chips(Aspect.entries, current.aspect, { aspectNames.getValue(it) }) { value ->
-                        settings.update { it.copy(aspect = value) }
-                    }
-                    Text(stringResource(R.string.zoom_title), style = MaterialTheme.typography.titleSmall)
-                    val zoomNames = com.ai7en.emu7en.data.Zoom.entries.associateWith { com.ai7en.emu7en.player.zoomLabel(it) }
-                    Chips(com.ai7en.emu7en.data.Zoom.entries, current.zoom, { zoomNames.getValue(it) }) { value ->
-                        settings.update { it.copy(zoom = value) }
-                    }
-                    Text(stringResource(R.string.zoom_percent, current.zoomPercent))
-                    Slider(
-                        current.zoomPercent.toFloat(),
-                        { v -> settings.update { it.copy(zoomPercent = v.roundToInt()) } },
-                        valueRange = 100f..200f,
-                    )
-                    Toggle(R.string.integer_scale, current.integerScale) { value ->
-                        settings.update { it.copy(integerScale = value) }
-                    }
-                    Toggle(R.string.smooth, current.smooth) { value -> settings.update { it.copy(smooth = value) } }
-                }
-                if (com.ai7en.emu7en.data.SCRAPER_UI) {
-                    Section(R.string.ss_title) { ScraperBlock() }
-                }
-                if (AppStorage.supported) {
-                    Section(R.string.folder_section) { FolderBlock(onMoved = { imported++ }) }
-                }
-                Section(R.string.game_section) {
-                    Toggle(R.string.auto_state, current.autoState) { value ->
-                        settings.update { it.copy(autoState = value) }
-                    }
-                    Toggle(R.string.clips, current.clips) { value -> settings.update { it.copy(clips = value) } }
-                    Text(stringResource(R.string.clips_hint), style = MaterialTheme.typography.bodySmall)
-                    Toggle(R.string.rewind, current.rewind) { value -> settings.update { it.copy(rewind = value) } }
-                    Text(stringResource(R.string.rewind_hint), style = MaterialTheme.typography.bodySmall)
-                    Text(stringResource(R.string.fast_speed))
-                    Chips(listOf(2, 3, 4), current.fastSpeed, { "×$it" }) { value ->
-                        settings.update { it.copy(fastSpeed = value) }
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SettingsTab.entries.forEach { entry ->
+                        FilterChip(
+                            selected = tab == entry,
+                            onClick = {
+                                tab = entry
+                                // Назначение кнопки геймпада не должно ждать на скрытой вкладке.
+                                waiting = null
+                            },
+                            label = { Text(stringResource(entry.title)) },
+                            shape = RoundedCornerShape(50),
+                        )
                     }
                 }
-                Section(R.string.skins) {
-                    Console.entries.forEach { console ->
-                        val entries by produceState(emptyList<SkinEntry>(), imported) { value = skins.entries(console) }
-                        var selected by remember { mutableStateOf(skins.selected(console)) }
-                        Text(console.label, style = MaterialTheme.typography.titleSmall)
-                        Chips(entries.map { it.ref }, selected, { ref -> entries.first { it.ref == ref }.label }) {
-                            skins.select(console, it)
-                            selected = it
-                        }
-                    }
-                    FilledTonalButton(onClick = { packFile.launch(arrayOf("application/zip", "application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.add_pack))
-                    }
-                    FilledTonalButton(onClick = { skinFile.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.skin_import))
-                    }
-                }
-                Section(R.string.saves) {
-                    FilledTonalButton(onClick = { exportSaves.launch("emu7en-saves.zip") }, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.backup))
-                    }
-                    FilledTonalButton(onClick = { importSaves.launch(arrayOf("application/zip")) }, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.restore))
-                    }
-                    Text(stringResource(R.string.backup_hint), style = MaterialTheme.typography.bodySmall)
-                    var autoFolder by remember { mutableStateOf(backup.autoFolder()) }
-                    val chooseFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
-                        if (tree != null) {
-                            contentResolver.takePersistableUriPermission(
-                                tree,
-                                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-                            )
-                            backup.setAutoFolder(tree)
-                            autoFolder = tree
-                            scope.launch { backup.runAutoIfDue() }
-                        }
-                    }
-                    FilledTonalButton(onClick = { chooseFolder.launch(null) }, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(if (autoFolder == null) R.string.auto_backup else R.string.auto_backup_change))
-                    }
-                    if (autoFolder != null) {
-                        TextButton(onClick = { backup.setAutoFolder(null); autoFolder = null }) {
-                            Text(stringResource(R.string.auto_backup_off))
-                        }
-                    }
-                    Text(stringResource(R.string.auto_backup_hint), style = MaterialTheme.typography.bodySmall)
-                }
-                Section(R.string.controls) {
-                    Percent(R.string.button_size, current.buttonScale, 0.8f..1.2f) { value ->
-                        settings.update { it.copy(buttonScale = value) }
-                    }
-                    Percent(R.string.button_opacity, current.buttonOpacity, 0.3f..1f) { value ->
-                        settings.update { it.copy(buttonOpacity = value) }
-                    }
-                    Toggle(R.string.vibration, current.vibration) { value ->
-                        settings.update { it.copy(vibration = value) }
-                    }
-                }
-                Section(R.string.gamepad) {
-                    PadKey.entries.forEach { key ->
-                        Row(
-                            Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { waiting = key },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(key.label, Modifier.weight(1f))
-                            Text(
-                                if (waiting == key) {
-                                    stringResource(R.string.press_button)
-                                } else {
-                                    KeyEvent.keyCodeToString(current.keys.getValue(key))
-                                        .removePrefix("KEYCODE_").removePrefix("BUTTON_")
-                                },
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                    }
-                    TextButton(onClick = {
-                        settings.update { s -> s.copy(keys = PadKey.entries.associateWith { it.defaultKey }) }
-                    }) { Text(stringResource(R.string.reset_defaults)) }
-                }
-                Section(R.string.network_section) {
-                    val offline by com.ai7en.emu7en.core.Network.offline.collectAsStateWithLifecycle()
-                    Toggle(R.string.offline_mode, offline) { value -> com.ai7en.emu7en.core.Network.set(value) }
-                    Text(stringResource(R.string.offline_hint), style = MaterialTheme.typography.bodySmall)
-                }
-                Section(R.string.ra_section) { AchievementsBlock() }
-                Section(R.string.cores) {
-                    Text(stringResource(R.string.core_hint), style = MaterialTheme.typography.bodySmall)
-                    CoreRows(cores, com.ai7en.emu7en.data.Core.entries, removable = true)
-                    FilledTonalButton(onClick = { coreWarning = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.core_from_file))
-                    }
-                    // Выбор есть смысл показывать, только когда для системы установлено несколько ядер.
-                    val installed by cores.installed.collectAsStateWithLifecycle()
-                    Console.entries.forEach { console ->
-                        val available = console.cores.filter { it in installed }
-                        if (available.size > 1) {
-                            var core by remember(installed) { mutableStateOf(library.core(console)) }
-                            Text(console.label, style = MaterialTheme.typography.titleSmall)
-                            Chips(available, core, { it.label }) {
-                                library.setCore(console, it)
-                                core = it
+                // У каждой вкладки своя прокрутка: новая открывается сверху.
+                val scroll = rememberSaveable(tab, saver = ScrollState.Saver) { ScrollState(0) }
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(24.dp),
+                ) {
+                    when (tab) {
+                        SettingsTab.Look -> {
+                            Section(R.string.appearance) {
+                                val themes = mapOf(
+                                    ThemeMode.System to stringResource(R.string.theme_system),
+                                    ThemeMode.Light to stringResource(R.string.theme_light),
+                                    ThemeMode.Dark to stringResource(R.string.theme_dark),
+                                    ThemeMode.Amoled to "AMOLED",
+                                    ThemeMode.Relief to stringResource(R.string.theme_relief),
+                                    ThemeMode.ReliefNight to stringResource(R.string.theme_relief_night),
+                                )
+                                Chips(ThemeMode.entries, current.theme, { themes.getValue(it) }) { value ->
+                                    settings.update { it.copy(theme = value) }
+                                }
+                                Toggle(R.string.wallpaper_colors, current.wallpaperColors) { value ->
+                                    settings.update { it.copy(wallpaperColors = value) }
+                                }
+                            }
+                            Section(R.string.library) {
+                                Toggle(R.string.hide_duplicates, current.hideDuplicates) { value ->
+                                    settings.update { it.copy(hideDuplicates = value) }
+                                }
+                                Text(stringResource(R.string.hide_duplicates_hint), style = MaterialTheme.typography.bodySmall)
+                                Percent(R.string.icon_size, current.iconScale, com.ai7en.emu7en.data.IconScales) { value ->
+                                    settings.update { it.copy(iconScale = value) }
+                                }
+                                Text(stringResource(R.string.list_plate))
+                                Chips(
+                                    com.ai7en.emu7en.data.ListPlate.entries,
+                                    current.listPlate,
+                                    {
+                                        getString(
+                                            when (it) {
+                                                com.ai7en.emu7en.data.ListPlate.Soft -> R.string.plate_soft
+                                                com.ai7en.emu7en.data.ListPlate.Relief -> R.string.plate_relief
+                                                com.ai7en.emu7en.data.ListPlate.Console -> R.string.plate_console
+                                                com.ai7en.emu7en.data.ListPlate.Glass -> R.string.plate_glass
+                                            },
+                                        )
+                                    },
+                                ) { value -> settings.update { it.copy(listPlate = value) } }
+                            }
+                            Section(R.string.video) {
+                                Text(stringResource(R.string.aspect_title), style = MaterialTheme.typography.titleSmall)
+                                val aspectNames = Aspect.entries.associateWith { com.ai7en.emu7en.player.aspectLabel(it) }
+                                Chips(Aspect.entries, current.aspect, { aspectNames.getValue(it) }) { value ->
+                                    settings.update { it.copy(aspect = value) }
+                                }
+                                Text(stringResource(R.string.zoom_title), style = MaterialTheme.typography.titleSmall)
+                                val zoomNames = com.ai7en.emu7en.data.Zoom.entries.associateWith { com.ai7en.emu7en.player.zoomLabel(it) }
+                                Chips(com.ai7en.emu7en.data.Zoom.entries, current.zoom, { zoomNames.getValue(it) }) { value ->
+                                    settings.update { it.copy(zoom = value) }
+                                }
+                                Text(stringResource(R.string.zoom_percent, current.zoomPercent))
+                                Slider(
+                                    current.zoomPercent.toFloat(),
+                                    { v -> settings.update { it.copy(zoomPercent = v.roundToInt()) } },
+                                    valueRange = 100f..200f,
+                                )
+                                Toggle(R.string.integer_scale, current.integerScale) { value ->
+                                    settings.update { it.copy(integerScale = value) }
+                                }
+                                Toggle(R.string.smooth, current.smooth) { value -> settings.update { it.copy(smooth = value) } }
                             }
                         }
-                    }
-                    FilledTonalButton(onClick = { bios.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.add_bios))
+                        SettingsTab.Controls -> {
+                            Section(R.string.game_section) {
+                                Toggle(R.string.auto_state, current.autoState) { value ->
+                                    settings.update { it.copy(autoState = value) }
+                                }
+                                Toggle(R.string.clips, current.clips) { value -> settings.update { it.copy(clips = value) } }
+                                Text(stringResource(R.string.clips_hint), style = MaterialTheme.typography.bodySmall)
+                                Toggle(R.string.rewind, current.rewind) { value -> settings.update { it.copy(rewind = value) } }
+                                Text(stringResource(R.string.rewind_hint), style = MaterialTheme.typography.bodySmall)
+                                Text(stringResource(R.string.fast_speed))
+                                Chips(listOf(2, 3, 4), current.fastSpeed, { "×$it" }) { value ->
+                                    settings.update { it.copy(fastSpeed = value) }
+                                }
+                            }
+                            Section(R.string.controls) {
+                                Percent(R.string.button_size, current.buttonScale, 0.8f..1.2f) { value ->
+                                    settings.update { it.copy(buttonScale = value) }
+                                }
+                                Percent(R.string.button_opacity, current.buttonOpacity, 0.3f..1f) { value ->
+                                    settings.update { it.copy(buttonOpacity = value) }
+                                }
+                                Toggle(R.string.vibration, current.vibration) { value ->
+                                    settings.update { it.copy(vibration = value) }
+                                }
+                            }
+                            Section(R.string.gamepad) {
+                                PadKey.entries.forEach { key ->
+                                    Row(
+                                        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { waiting = key },
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(key.label, Modifier.weight(1f))
+                                        Text(
+                                            if (waiting == key) {
+                                                stringResource(R.string.press_button)
+                                            } else {
+                                                KeyEvent.keyCodeToString(current.keys.getValue(key))
+                                                    .removePrefix("KEYCODE_").removePrefix("BUTTON_")
+                                            },
+                                            color = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
+                                }
+                                TextButton(onClick = {
+                                    settings.update { s -> s.copy(keys = PadKey.entries.associateWith { it.defaultKey }) }
+                                }) { Text(stringResource(R.string.reset_defaults)) }
+                            }
+                            Section(R.string.skins) {
+                                Console.entries.forEach { console ->
+                                    val entries by produceState(emptyList<SkinEntry>(), imported) { value = skins.entries(console) }
+                                    var selected by remember { mutableStateOf(skins.selected(console)) }
+                                    Text(console.label, style = MaterialTheme.typography.titleSmall)
+                                    Chips(entries.map { it.ref }, selected, { ref -> entries.first { it.ref == ref }.label }) {
+                                        skins.select(console, it)
+                                        selected = it
+                                    }
+                                }
+                                FilledTonalButton(onClick = { packFile.launch(arrayOf("application/zip", "application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) {
+                                    Text(stringResource(R.string.add_pack))
+                                }
+                                FilledTonalButton(onClick = { skinFile.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) {
+                                    Text(stringResource(R.string.skin_import))
+                                }
+                            }
+                        }
+                        SettingsTab.Files -> {
+                            Section(R.string.cores) {
+                                Text(stringResource(R.string.core_hint), style = MaterialTheme.typography.bodySmall)
+                                CoreRows(cores, com.ai7en.emu7en.data.Core.entries, removable = true)
+                                FilledTonalButton(onClick = { coreWarning = true }, modifier = Modifier.fillMaxWidth()) {
+                                    Text(stringResource(R.string.core_from_file))
+                                }
+                                // Выбор есть смысл показывать, только когда для системы установлено несколько ядер.
+                                val installed by cores.installed.collectAsStateWithLifecycle()
+                                Console.entries.forEach { console ->
+                                    val available = console.cores.filter { it in installed }
+                                    if (available.size > 1) {
+                                        var core by remember(installed) { mutableStateOf(library.core(console)) }
+                                        Text(console.label, style = MaterialTheme.typography.titleSmall)
+                                        Chips(available, core, { it.label }) {
+                                            library.setCore(console, it)
+                                            core = it
+                                        }
+                                    }
+                                }
+                                FilledTonalButton(onClick = { bios.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) {
+                                    Text(stringResource(R.string.add_bios))
+                                }
+                            }
+                            if (AppStorage.supported) {
+                                Section(R.string.folder_section) { FolderBlock(onMoved = { imported++ }) }
+                            }
+                            Section(R.string.saves) {
+                                FilledTonalButton(onClick = { exportSaves.launch("emu7en-saves.zip") }, modifier = Modifier.fillMaxWidth()) {
+                                    Text(stringResource(R.string.backup))
+                                }
+                                FilledTonalButton(onClick = { importSaves.launch(arrayOf("application/zip")) }, modifier = Modifier.fillMaxWidth()) {
+                                    Text(stringResource(R.string.restore))
+                                }
+                                Text(stringResource(R.string.backup_hint), style = MaterialTheme.typography.bodySmall)
+                                var autoFolder by remember { mutableStateOf(backup.autoFolder()) }
+                                val chooseFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+                                    if (tree != null) {
+                                        contentResolver.takePersistableUriPermission(
+                                            tree,
+                                            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                                        )
+                                        backup.setAutoFolder(tree)
+                                        autoFolder = tree
+                                        scope.launch { backup.runAutoIfDue() }
+                                    }
+                                }
+                                FilledTonalButton(onClick = { chooseFolder.launch(null) }, modifier = Modifier.fillMaxWidth()) {
+                                    Text(stringResource(if (autoFolder == null) R.string.auto_backup else R.string.auto_backup_change))
+                                }
+                                if (autoFolder != null) {
+                                    TextButton(onClick = { backup.setAutoFolder(null); autoFolder = null }) {
+                                        Text(stringResource(R.string.auto_backup_off))
+                                    }
+                                }
+                                Text(stringResource(R.string.auto_backup_hint), style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                        SettingsTab.Other -> {
+                            Section(R.string.network_section) {
+                                val offline by com.ai7en.emu7en.core.Network.offline.collectAsStateWithLifecycle()
+                                Toggle(R.string.offline_mode, offline) { value -> com.ai7en.emu7en.core.Network.set(value) }
+                                Text(stringResource(R.string.offline_hint), style = MaterialTheme.typography.bodySmall)
+                            }
+                            Section(R.string.ra_section) { AchievementsBlock() }
+                            if (com.ai7en.emu7en.data.SCRAPER_UI) {
+                                Section(R.string.ss_title) { ScraperBlock() }
+                            }
+                            Section(R.string.stats) { StatsBlock() }
+                            Section(R.string.crash_section) {
+                                Text(stringResource(R.string.crash_hint), style = MaterialTheme.typography.bodySmall)
+                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    FilledTonalButton(onClick = {
+                                        if (CrashLog.isEmpty(this@SettingsActivity)) {
+                                            toast(getString(R.string.crash_none))
+                                        } else {
+                                            exportLog.launch("emu7en-log.zip")
+                                        }
+                                    }) { Text(stringResource(R.string.crash_save)) }
+                                    TextButton(onClick = {
+                                        CrashLog.clear(this@SettingsActivity)
+                                        toast(getString(R.string.done))
+                                    }) { Text(stringResource(R.string.crash_clear)) }
+                                }
+                            }
+                        }
                     }
                 }
             }

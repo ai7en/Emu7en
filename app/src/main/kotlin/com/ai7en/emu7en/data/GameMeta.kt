@@ -36,7 +36,7 @@ object GameMeta {
         Table(byCrc, byName)
     }
 
-    /** CRC32 без заголовка: у NES 16 байт iNES, у SNES возможные 512 байт копировщика. */
+    /** CRC32 без заголовка: у NES 16 байт iNES, у SNES и PC Engine возможные 512 байт копировщика. */
     fun crc(file: File, console: Console): String? = runCatching {
         val size = file.length()
         var skip = 0L
@@ -45,7 +45,7 @@ object GameMeta {
                 val head = ByteArray(4).also { raf.readFully(it) }
                 if (head[0] == 'N'.code.toByte() && head[1] == 'E'.code.toByte() && head[2] == 'S'.code.toByte() && head[3] == 0x1A.toByte()) skip = 16
             }
-            if (console == Console.SNES && size % 1024 == 512L) skip = 512
+            if ((console == Console.SNES || console == Console.PCE) && size % 1024 == 512L) skip = 512
             raf.seek(skip)
             val crc = CRC32()
             val buffer = ByteArray(64 * 1024)

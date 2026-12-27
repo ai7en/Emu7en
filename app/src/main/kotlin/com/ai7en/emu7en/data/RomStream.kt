@@ -63,7 +63,7 @@ object RomStream {
         return false
     }
 
-    /** CRC32 без заголовка за один проход: у NES 16 байт iNES, у SNES возможные 512 байт копировщика. */
+    /** CRC32 без заголовка за один проход: у NES 16 байт iNES, у SNES и PC Engine возможные 512 байт копировщика. */
     fun crc(data: InputStream, console: Console): String {
         val whole = CRC32()
         val headerless = CRC32()
@@ -82,7 +82,7 @@ object RomStream {
             chunk = buffer
             size = data.read(buffer)
         }
-        val crc = if (console == Console.SNES && total % 1024 == 512L) headerless else whole
+        val crc = if ((console == Console.SNES || console == Console.PCE) && total % 1024 == 512L) headerless else whole
         return "%08X".format(crc.value)
     }
 }

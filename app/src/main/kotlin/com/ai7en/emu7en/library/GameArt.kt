@@ -46,12 +46,14 @@ val Console.color: Color
         Console.MD -> Color(0xFF1565C0)
         Console.SMS -> Color(0xFFD84315)
         Console.GG -> Color(0xFF00838F)
+        Console.PCE -> Color(0xFFAD1457)
+        Console.PICO8 -> Color(0xFF7E2553)
     }
 
 /** Ширина к высоте типичной коробки. */
 val Console.boxRatio: Float
     get() = when (this) {
-        Console.GB, Console.GBC, Console.GBA -> 1f
+        Console.GB, Console.GBC, Console.GBA, Console.PCE, Console.PICO8 -> 1f
         Console.SNES -> 1.3f
         Console.NES, Console.MD, Console.SMS, Console.GG -> 0.72f
     }

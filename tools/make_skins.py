@@ -31,6 +31,18 @@ SYSTEMS = {
     "md": ("md", "MD", 4 / 3, (24, 28, 40), (8, 9, 14), (40, 90, 200), (180, 40, 60), (96, 140, 255)),
     "sms": ("ms", "SMS", 4 / 3, (52, 26, 30), (16, 10, 12), (210, 60, 60), (90, 50, 110), (255, 112, 100)),
     "gg": ("gg", "GG", 4 / 3, (20, 40, 58), (8, 14, 22), (30, 140, 200), (60, 70, 170), (80, 196, 240)),
+    "pce": ("pce", "PC Engine", 4 / 3, (46, 40, 42), (16, 14, 15), (190, 106, 60), (119, 110, 130), (240, 157, 96)),
+    "pico8": ("pico8", "PICO-8", 1, (46, 40, 46), (15, 14, 16), (190, 60, 103), (110, 116, 130), (240, 96, 133)),
+}
+
+# Надписи B и A, подпись Start; консоли без Select.
+FACE_LABELS = {"sms": ("1", "2"), "gg": ("1", "2"), "pce": ("II", "I"), "pico8": ("p8o", "p8x")}
+START_LABELS = {"sms": "PAUSE", "pce": "RUN", "pico8": "PAUSE"}
+NO_SELECT = ("sms", "gg", "pico8")
+# Значки кнопок из шрифта PICO-8 (CC0): такими же игры пишут подсказки.
+PICO8_GLYPHS = {
+    "p8o": (".XXXXX.", "XX...XX", "XX.X.XX", "XX...XX", ".XXXXX."),
+    "p8x": (".XXXXX.", "XX.X.XX", "XXX.XXX", "XX.X.XX", ".XXXXX."),
 }
 
 
@@ -66,7 +78,7 @@ def face(code, cx, cy, compact):
             for i, name in enumerate(names):
                 buttons.append(circle([name], name.upper(), cx + (i - 1) * pitch, cy - (i - 1) * rise - lift, d))
         return buttons
-    first, second = ("1", "2") if code in ("sms", "gg") else ("B", "A")
+    first, second = FACE_LABELS.get(code, ("B", "A"))
     d, dx, dy = (66, 34, 26) if compact else (70, 37, 26)
     return [circle(["b"], first, cx - dx, cy + dy, d), circle(["a"], second, cx + dx, cy - dy, d)]
 
@@ -84,11 +96,12 @@ def portrait(code, aspect):
     else:
         items += [dpad(100, 612, 168)]
         items += face(code, 294 if code == "snes" else 299, 612, False)
-    if code in ("sms", "gg"):
-        items.append(pill(["start"], "PAUSE" if code == "sms" else "START", 149, 762, 92))
+    start = START_LABELS.get(code, "START")
+    if code in NO_SELECT:
+        items.append(pill(["start"], start, 149, 762, 92))
     else:
         select = "MODE" if code == "md" else "SELECT"
-        items += [pill(["select"], select, 94, 762, 92), pill(["start"], "START", 204, 762, 92)]
+        items += [pill(["select"], select, 94, 762, 92), pill(["start"], start, 204, 762, 92)]
     return width, height, screen, items
 
 
@@ -107,9 +120,8 @@ def landscape(code, aspect):
         items += [circle(["menu"], "menu", 40, 40, 52), circle(["toggleFastForward"], "fast", width - 40, 40, 52)]
     items.append(dpad(left, 204, min(160, side - 24)))
     items += face(code, right, 204, True)
-    start = "PAUSE" if code == "sms" else "START"
-    items.append(pill(["start"], start, right - 46, 326, 92))
-    if code not in ("sms", "gg"):
+    items.append(pill(["start"], START_LABELS.get(code, "START"), right - 46, 326, 92))
+    if code not in NO_SELECT:
         items.append(pill(["select"], "MODE" if code == "md" else "SELECT", left - 46, 326, 92))
     return width, height, screen, items
 
@@ -233,6 +245,14 @@ def draw_item(image, item, accent):
     elif label == "fast":
         for dx in (-8, 4):
             draw.polygon([(cx + px(dx), cy - px(8)), (cx + px(dx + 10), cy), (cx + px(dx), cy + px(8))], fill=white)
+    elif label in PICO8_GLYPHS:
+        cell = px(5)
+        left, top = cx - cell * 7 / 2, cy - cell * 5 / 2
+        for row, line in enumerate(PICO8_GLYPHS[label]):
+            for column, dot in enumerate(line):
+                if dot == "X":
+                    x, y = left + column * cell, top + row * cell
+                    draw.rectangle([x, y, x + cell - 1, y + cell - 1], fill=white)
     else:
         size = 14 if len(label) > 2 else 24
         draw.text((cx, cy), label, font=font(size), fill=white, anchor="mm")

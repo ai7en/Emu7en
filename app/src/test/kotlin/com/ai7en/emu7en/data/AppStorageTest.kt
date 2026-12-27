@@ -14,6 +14,19 @@ class AppStorageTest {
     }
 
     @Test
+    fun replaceUpdatesExampleAndKeepsOldCopy() {
+        val folder = kotlin.io.path.createTempDirectory().toFile()
+        val target = File(folder, "a.emuskin")
+        AppStorage.replace("one".toByteArray(), target)
+        AppStorage.replace("one".toByteArray(), target)
+        assertFalse(File(folder, "a.emuskin.bak").exists())
+        AppStorage.replace("two".toByteArray(), target)
+        assertEquals("two", target.readText())
+        assertEquals("one", File(folder, "a.emuskin.bak").readText())
+        folder.deleteRecursively()
+    }
+
+    @Test
     fun mergeKeepsNewerAndBacksUpReplaced() {
         val from = Files.createTempDirectory("from").toFile()
         val to = Files.createTempDirectory("to").toFile()

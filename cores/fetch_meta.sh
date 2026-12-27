@@ -20,6 +20,7 @@ systems = {
     "GB": "Nintendo - Game Boy", "GBC": "Nintendo - Game Boy Color", "GBA": "Nintendo - Game Boy Advance",
     "NES": "Nintendo - Nintendo Entertainment System", "SNES": "Nintendo - Super Nintendo Entertainment System",
     "MD": "Sega - Mega Drive - Genesis", "SMS": "Sega - Master System - Mark III", "GG": "Sega - Game Gear",
+    "PCE": "NEC - PC Engine - TurboGrafx 16",
 }
 kinds = (("genre", "genre"), ("maxusers", "users"), ("releaseyear", "releaseyear"))
 for key, system in systems.items():

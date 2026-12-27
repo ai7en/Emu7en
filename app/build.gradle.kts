@@ -34,8 +34,12 @@ android {
     }
 
     buildTypes {
-        getByName("debug") {
-            isDebuggable = false
+        getByName("release") {
+            // Тот же ключ, что и у прежних сборок: обновление ставится поверх, данные остаются.
+            signingConfig = signingConfigs.getByName("debug")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 

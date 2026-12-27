@@ -67,11 +67,7 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(Unit) {
                     viewModel.messages.collect { message ->
                         val text = when (message) {
-                            is LibraryMessage.Imported -> if (message.failed == 0) {
-                                getString(R.string.imported, message.count)
-                            } else {
-                                getString(R.string.imported_failed, message.count, message.failed)
-                            }
+                            is LibraryMessage.Imported -> getString(R.string.imported, message.count)
                             is LibraryMessage.Covers -> with(message.result) {
                                 getString(
                                     if (offline) R.string.covers_offline_partial else R.string.covers_result,
@@ -125,6 +121,9 @@ class MainActivity : ComponentActivity() {
                     onPlay = play,
                     onDetails = { selectedId = it },
                 )
+
+                val report by viewModel.report.collectAsStateWithLifecycle()
+                report?.let { ScanReportDialog(it, viewModel::dismissReport) }
 
                 games.firstOrNull { it.id == selectedId }?.let { game ->
                     GameSheet(

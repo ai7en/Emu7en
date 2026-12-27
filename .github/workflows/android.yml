@@ -56,21 +56,43 @@ jobs:
           for f in app/build/shaders-check/*.frag; do echo "shader: ${f##*/}"; glslangValidator -S frag "$f"; done
           test "$(ls app/build/shaders-check/*.frag | wc -l)" -gt 3 # все встроенные шейдеры попали в проверку
 
-      - name: Build debug APK
-        run: gradle :app:assembleDebug --stacktrace
+      - name: Build release APK
+        run: gradle :app:assembleRelease --stacktrace
 
       - name: Check native libs
         run: |
-          unzip -l app/build/outputs/apk/debug/*.apk | grep "\.so"
+          unzip -l app/build/outputs/apk/release/*.apk | grep "\.so"
           # Ядра, чужие скины и шейдеры в APK не входят: пользователь добавляет их сам.
-          test "$(unzip -Z1 app/build/outputs/apk/debug/*.apk | grep -c "_libretro")" -eq 0
-          test "$(unzip -Z1 app/build/outputs/apk/debug/*.apk | grep -c '^assets/skins/')" -eq 0
-          test "$(unzip -Z1 app/build/outputs/apk/debug/*.apk | grep -c "^assets/meta/.*\.tsv$")" -eq 8
-          unzip -Z1 app/build/outputs/apk/debug/*.apk | grep '^assets/'
+          test "$(unzip -Z1 app/build/outputs/apk/release/*.apk | grep -c "_libretro")" -eq 0
+          test "$(unzip -Z1 app/build/outputs/apk/release/*.apk | grep -c '^assets/skins/')" -eq 0
+          test "$(unzip -Z1 app/build/outputs/apk/release/*.apk | grep -c "^assets/meta/.*\.tsv$")" -eq 9
+          unzip -Z1 app/build/outputs/apk/release/*.apk | grep '^assets/'
+
+      # R8 не должен выбросить то, что зовёт нативный код, а подпись — смениться.
+      - name: Check release APK
+        run: |
+          apk=$(ls app/build/outputs/apk/release/*.apk)
+          "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" dex packages --defined-only "$apk" > dex.txt
+          for method in request event loginResult; do grep -q "core\.Achievements .* $method(" dex.txt; done
+          grep -q "core\.NativeBridge .* start(" dex.txt
+          signer=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          got=$("$signer" verify --print-certs "$apk" | grep -m1 'SHA-256' | awk '{print $NF}')
+          echo "signer: $got"
+          if [ -f app/debug.keystore ]; then
+            want=$(keytool -list -v -keystore app/debug.keystore -storepass android -alias androiddebugkey | grep -m1 'SHA256:' | awk '{print $2}' | tr -d ':' | tr 'A-F' 'a-f')
+            test "$got" = "$want"
+          fi
 
       # Готовые APK выдаёт только приватный репозиторий.
       - uses: actions/upload-artifact@v4
         if: github.event.repository.private
         with:
-          name: emu7en-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: emu7en-apk
+          path: app/build/outputs/apk/release/*.apk
+
+      # Без этого файла строки в журнале вылетов не сопоставить с исходниками.
+      - uses: actions/upload-artifact@v4
+        if: github.event.repository.private
+        with:
+          name: emu7en-mapping
+          path: app/build/outputs/mapping/release/mapping.txt

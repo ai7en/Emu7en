@@ -37,7 +37,7 @@ object Network {
 }
 
 /** Событие RetroAchievements для показа на экране игры. */
-data class RaEvent(val kind: Int, val title: String, val text: String, val number: Int) {
+data class RaEvent(val kind: Int, val title: String, val text: String, val number: Int, val image: String = "") {
     companion object {
         const val UNLOCKED = 1
         const val COMPLETED = 15
@@ -51,7 +51,7 @@ data class RaEvent(val kind: Int, val title: String, val text: String, val numbe
 
 data class RaAccount(val user: String = "", val name: String = "", val loggedIn: Boolean = false, val busy: Boolean = false, val error: String? = null)
 
-data class RaEntry(val id: Int, val unlocked: Boolean, val points: Int, val title: String, val description: String)
+data class RaEntry(val id: Int, val unlocked: Boolean, val points: Int, val title: String, val description: String, val image: String)
 
 /**
  * RetroAchievements. Логику условий ведёт rcheevos в нативной части, а запросы к серверу,
@@ -135,6 +135,7 @@ object Achievements {
             parts[2].toIntOrNull() ?: 0,
             parts[3],
             parts[4],
+            parts.getOrElse(5) { "" },
         )
     }.toList()
 
@@ -143,8 +144,8 @@ object Achievements {
     // ---- вызовы из нативной части ----
 
     @JvmStatic
-    fun event(kind: Int, title: ByteArray, text: ByteArray, number: Int) {
-        events.tryEmit(RaEvent(kind, title.decodeToString(), text.decodeToString(), number))
+    fun event(kind: Int, title: ByteArray, text: ByteArray, number: Int, image: ByteArray) {
+        events.tryEmit(RaEvent(kind, title.decodeToString(), text.decodeToString(), number, image.decodeToString()))
     }
 
     @JvmStatic

@@ -14,7 +14,7 @@ object AppStorage {
     const val FOLDER = "Emu7en"
     private const val KEY = "shared"
     private const val EXAMPLES_KEY = "examples"
-    private const val EXAMPLES_VERSION = 1
+    private const val EXAMPLES_VERSION = 5
 
     enum class Dir(val internal: String, val external: String) {
         Saves("saves", "saves"),
@@ -70,7 +70,13 @@ object AppStorage {
             listOf(Dir.Skins, Dir.Shaders).forEach { dir ->
                 val source = "examples/${dir.external}"
                 context.assets.list(source).orEmpty().forEach { name ->
-                    copyAsset(context, "$source/$name", File(location(context, dir, shared = true), name))
+                    val target = File(location(context, dir, shared = true), name)
+                    // Примеры скинов обновляются вместе с приложением, изменённый файл остаётся в .bak.
+                    if (dir == Dir.Skins) {
+                        replace(context.assets.open("$source/$name").use { it.readBytes() }, target)
+                    } else {
+                        copyAsset(context, "$source/$name", target)
+                    }
                 }
             }
             copyAsset(context, "examples/README.txt", File(root(), "README.txt"))
@@ -82,6 +88,16 @@ object AppStorage {
         target.parentFile?.mkdirs()
         val temp = File(target.path + ".tmp")
         context.assets.open(asset).use { input -> temp.outputStream().use { input.copyTo(it) } }
+        if (!temp.renameTo(target)) throw IOException("rename failed: $target")
+    }
+
+    /** Записывает [content] в [target]; отличающийся прежний файл сохраняется рядом с окончанием .bak. */
+    fun replace(content: ByteArray, target: File) {
+        if (target.exists() && target.readBytes().contentEquals(content)) return
+        target.parentFile?.mkdirs()
+        val temp = File(target.path + ".tmp")
+        temp.writeBytes(content)
+        if (target.exists()) target.copyTo(File(target.path + ".bak"), overwrite = true)
         if (!temp.renameTo(target)) throw IOException("rename failed: $target")
     }
 

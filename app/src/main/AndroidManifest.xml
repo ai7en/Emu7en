@@ -130,6 +130,14 @@
                 <data android:pathPattern=".*\\.GG" />
                 <data android:pathPattern=".*\\..*\\.GG" />
                 <data android:pathPattern=".*\\..*\\..*\\.GG" />
+                <data android:pathSuffix=".pce" />
+                <data android:pathPattern=".*\\.pce" />
+                <data android:pathPattern=".*\\..*\\.pce" />
+                <data android:pathPattern=".*\\..*\\..*\\.pce" />
+                <data android:pathSuffix=".PCE" />
+                <data android:pathPattern=".*\\.PCE" />
+                <data android:pathPattern=".*\\..*\\.PCE" />
+                <data android:pathPattern=".*\\..*\\..*\\.PCE" />
             </intent-filter>
         </activity>
         <activity android:name=".settings.SettingsActivity" />

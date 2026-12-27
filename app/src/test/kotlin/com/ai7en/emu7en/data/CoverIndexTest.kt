@@ -52,6 +52,7 @@ class CoverIndexTest {
             Console.MD to "sonic the hedgehog",
             Console.SMS to "alex kidd in miracle world",
             Console.GG to "sonic the hedgehog",
+            Console.PCE to "bonk's adventure",
         ).forEach { (console, file) ->
             val tree = get(CoverIndex.listUrl(console.thumbnailSystem)).decodeToString()
             val names = CoverIndex.parse(tree)[ArtKind.Cover.folder].orEmpty()

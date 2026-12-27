@@ -9,6 +9,18 @@ class RomNamesTest {
     @Test
     fun consoleByExtension() {
         assertEquals(Console.GB, RomNames.console("Tetris.GB"))
+        assertEquals(Console.PCE, RomNames.console("Bonk.pce"))
+        assertEquals(Console.PICO8, RomNames.console("Celeste.P8.png"))
+        assertEquals(Console.PICO8, RomNames.console("jelpi.p8"))
+        assertEquals(null, RomNames.console("cover.png"))
+        assertEquals("Celeste", RomNames.baseName("Celeste.p8.png"))
+        val header = java.nio.ByteBuffer.allocate(24)
+            .put(byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte()))
+        header.putInt(16, 160).putInt(20, 205)
+        assertEquals(true, RomNames.looksValid("a.p8.png", header.array()))
+        header.putInt(16, 512).putInt(20, 512)
+        assertEquals(false, RomNames.looksValid("a.p8.png", header.array()))
+        assertEquals(Core.Pce, Core.byFileName("mednafen_pce_fast_libretro_android.so"))
         assertEquals(Console.GBC, RomNames.console("Game v1.2.gbc"))
         assertNull(RomNames.console("archive.zip"))
     }

@@ -221,4 +221,6 @@ private fun consoleColor(console: com.ai7en.emu7en.data.Console): Color = when (
     com.ai7en.emu7en.data.Console.MD -> Color(0xFF1565C0)
     com.ai7en.emu7en.data.Console.SMS -> Color(0xFFD84315)
     com.ai7en.emu7en.data.Console.GG -> Color(0xFF00838F)
+    com.ai7en.emu7en.data.Console.PCE -> Color(0xFFAD1457)
+    com.ai7en.emu7en.data.Console.PICO8 -> Color(0xFF7E2553)
 }

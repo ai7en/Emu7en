@@ -44,8 +44,10 @@ fun CoreRows(store: CoreStore, cores: List<Core>, removable: Boolean) {
                     Text(
                         if (core in installed) {
                             stringResource(R.string.core_installed, systems, "%.1f".format(store.size(core) / 1048576.0))
-                        } else {
+                        } else if (core.onServer) {
                             systems
+                        } else {
+                            systems + "\n" + stringResource(R.string.core_only_file)
                         },
                         style = MaterialTheme.typography.bodySmall,
                     )
@@ -54,11 +56,11 @@ fun CoreRows(store: CoreStore, cores: List<Core>, removable: Boolean) {
                 val delete = stringResource(R.string.core_delete_named, core.label)
                 when {
                     loading != null -> Unit
-                    core !in installed -> FilledTonalButton(
+                    core !in installed && core.onServer -> FilledTonalButton(
                         onClick = { store.download(core) },
                         modifier = Modifier.semantics { contentDescription = download },
                     ) { Text(stringResource(R.string.core_download)) }
-                    removable -> TextButton(
+                    core in installed && removable -> TextButton(
                         onClick = { store.remove(core) },
                         modifier = Modifier.semantics { contentDescription = delete },
                     ) { Text(stringResource(R.string.core_delete)) }

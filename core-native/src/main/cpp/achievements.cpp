@@ -60,11 +60,19 @@ jbyteArray bytes(JNIEnv* e, const char* text) {
     return out;
 }
 
-void sendEvent(int type, const char* title, const char* text, int number) {
+std::string badgeUrl(const rc_client_achievement_t* achievement, bool unlocked) {
+    char url[256];
+    const int state = unlocked ? RC_CLIENT_ACHIEVEMENT_STATE_UNLOCKED : RC_CLIENT_ACHIEVEMENT_STATE_ACTIVE;
+    return rc_client_achievement_get_image_url(achievement, state, url, sizeof(url)) == RC_OK ? url : "";
+}
+
+void sendEvent(int type, const char* title, const char* text, int number, const std::string& image = "") {
     JNIEnv* e = env();
     jbyteArray a = bytes(e, title);
     jbyteArray b = bytes(e, text);
-    e->CallStaticVoidMethod(g_class, g_event, type, a, b, number);
+    jbyteArray c = bytes(e, image.c_str());
+    e->CallStaticVoidMethod(g_class, g_event, type, a, b, number, c);
+    e->DeleteLocalRef(c);
     e->DeleteLocalRef(a);
     e->DeleteLocalRef(b);
 }
@@ -99,7 +107,7 @@ void onEvent(const rc_client_event_t* event, rc_client_t*) {
     switch (event->type) {
         case RC_CLIENT_EVENT_ACHIEVEMENT_TRIGGERED:
             sendEvent(1, event->achievement->title, event->achievement->description,
-                      static_cast<int>(event->achievement->points));
+                      static_cast<int>(event->achievement->points), badgeUrl(event->achievement, true));
             break;
         case RC_CLIENT_EVENT_GAME_COMPLETED:
             sendEvent(15, "", "", 0);
@@ -163,7 +171,7 @@ void init(JNIEnv* e) {
     jclass local = e->FindClass("com/ai7en/emu7en/core/Achievements");
     g_class = static_cast<jclass>(e->NewGlobalRef(local));
     g_request = e->GetStaticMethodID(g_class, "request", "(J[B[B[B)V");
-    g_event = e->GetStaticMethodID(g_class, "event", "(I[B[BI)V");
+    g_event = e->GetStaticMethodID(g_class, "event", "(I[B[BI[B)V");
     g_login = e->GetStaticMethodID(g_class, "loginResult", "(Z[B[B[B)V");
 }
 
@@ -241,7 +249,7 @@ std::vector<std::string> list() {
             const rc_client_achievement_t* a = bucket.achievements[i];
             out.push_back(std::to_string(a->id) + "\x1f" + (a->unlocked ? "1" : "0") + "\x1f" +
                           std::to_string(a->points) + "\x1f" + (a->title ? a->title : "") + "\x1f" +
-                          (a->description ? a->description : ""));
+                          (a->description ? a->description : "") + "\x1f" + badgeUrl(a, a->unlocked));
         }
     }
     rc_client_destroy_achievement_list(all);

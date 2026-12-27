@@ -179,6 +179,8 @@ class ScreenScraper @Inject constructor(@ApplicationContext private val context:
         Console.GBC -> 10
         Console.GBA -> 12
         Console.GG -> 21
+        Console.PCE -> 31
+        Console.PICO8 -> 234
     }
 
     /** Ищет игру по хэшу файла, сохраняет сведения и возвращает картинки через [store]. */

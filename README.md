@@ -4,11 +4,11 @@
 
 ## Статус
 
-Поддерживаемые ядра: Gambatte, mGBA, gpSP, Nestopia, FCEUmm, Snes9x, Genesis Plus GX. Звук, сенсорные кнопки и геймпад, SRAM и один сейв-стейт,
+Поддерживаемые ядра: Gambatte, mGBA, gpSP, Nestopia, FCEUmm, Snes9x, Genesis Plus GX, Beetle PCE Fast, FAKE-08 (PICO-8, картриджи `.p8` и `.p8.png`; на сервере libretro сборки для Android нет — ядро нужно самому собрать из [исходников FAKE-08](https://github.com/jtothebell/fake-08) и добавить в приложение из файла. Перед сборкой наложите [патч](cores/pico8/emu7en-input.patch) на коммит `814991a`: без него в играх на 30 кадров теряется часть нажатий). Звук, сенсорные кнопки и геймпад, SRAM и один сейв-стейт,
 библиотека с обложками и скриншотами, запуск из Filenger.
 
 Приложение не содержит игр, BIOS и ядер эмуляторов. Используйте только те игры и BIOS, на копии которых
-у вас есть право. Проект не связан с Nintendo, Sega, libretro и RetroAchievements и не одобрен ими;
+у вас есть право. Проект не связан с Nintendo, Sega, NEC, Lexaloffle, libretro и RetroAchievements и не одобрен ими;
 названия приставок и товарные знаки принадлежат их владельцам.
 
 ## Структура
@@ -49,7 +49,7 @@
 ```bash
 bash cores/fetch_meta.sh
 bash cores/fetch_rcheevos.sh
-gradle :app:assembleDebug
+gradle :app:assembleRelease
 ```
 
 Нужны JDK 17, Gradle 9.3.1, Android SDK 37, NDK 28.2 и CMake 3.22.
@@ -57,7 +57,7 @@ gradle :app:assembleDebug
 ## Лицензии
 
 Ядра не распространяются вместе с приложением: пользователь загружает их сам и принимает их лицензии
-(у Snes9x и Genesis Plus GX они некоммерческие, у остальных — GPL-2.0 или MPL-2.0).
+(у Snes9x и Genesis Plus GX они некоммерческие, FAKE-08 — MIT, у остальных — GPL-2.0 или MPL-2.0).
 Чужие макеты кнопок в репозиторий и APK не входят.
 
 Собственный код приложения — [MIT](LICENSE). Сторонние части сохраняют свои лицензии:
@@ -65,6 +65,8 @@ gradle :app:assembleDebug
 - перенос шейдеров Sharp-Shimmerless ([zadpos](https://github.com/zadpos/Sharp-Shimmerless-Shader),
   [SteveLTN](https://github.com/SteveLTN/Sharp-Shimmerless-Shader-2)) — CC0
 - `libretro.h` — MIT
+- патч `cores/pico8` изменяет FAKE-08 — MIT, [лицензии FAKE-08](cores/pico8/LICENSE-FAKE-08.md)
+- значки кнопок повторяют шрифт PICO-8 (CC0, Lexaloffle)
 - rcheevos — MIT
 - libretro-database (год, жанр, число игроков) — CC BY-SA 4.0
 - Oboe, AndroidX, Haze — Apache-2.0

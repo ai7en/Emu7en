@@ -58,6 +58,8 @@
 | `md` или `genesis` | Mega Drive |
 | `ms` | Master System |
 | `gg` | Game Gear |
+| `pce` | PC Engine |
+| `pico8` | PICO-8 |
 
 ### Ориентации
 
@@ -91,6 +93,8 @@
 
 - Крестовина — объект `{"up":"up","down":"down","left":"left","right":"right"}`: палец можно вести по диагонали.
 - Обычная кнопка — массив: `["a"]`. Несколько значений нажимаются вместе: `["a","b"]`.
+- PC Engine: кнопка «I» — это `a`, кнопка «II» — `b`, «Run» — `start`.
+- PICO-8: кнопка «O» — это `b`, кнопка «X» — `a`, «Pause» — `start`.
 - Master System и Game Gear: кнопка «1» — это `b`, кнопка «2» — `a`, пауза — `start`.
 - Если кнопки `menu` нет, приложение покажет свою в углу.
 

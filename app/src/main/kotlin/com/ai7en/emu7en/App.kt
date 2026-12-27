@@ -36,12 +36,14 @@ private val addHidden = object : Migration(2, 3) {
 class App : Application() {
     override fun onCreate() {
         super.onCreate()
+        com.ai7en.emu7en.data.CrashLog.init(this)
         Network.init(this)
         com.ai7en.emu7en.library.Ratings.init(this)
         Achievements.init(this)
         kotlin.concurrent.thread {
             com.ai7en.emu7en.data.AppStorage.collectLeftovers(this)
             com.ai7en.emu7en.data.AppStorage.installExamples(this)
+            com.ai7en.emu7en.data.CrashLog.collectExits(this)
         }
     }
 }

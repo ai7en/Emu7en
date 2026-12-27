@@ -15,9 +15,12 @@ import com.ai7en.emu7en.data.SettingsRepository
 import com.ai7en.emu7en.data.LibraryStyle
 import com.ai7en.emu7en.data.CoverResult
 import com.ai7en.emu7en.data.LibraryRepository
+import com.ai7en.emu7en.data.ScanReport
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.flow.SharingStarted
@@ -28,7 +31,7 @@ import java.io.IOException
 import javax.inject.Inject
 
 sealed interface LibraryMessage {
-    data class Imported(val count: Int, val failed: Int = 0) : LibraryMessage
+    data class Imported(val count: Int) : LibraryMessage
     data class Covers(val result: CoverResult) : LibraryMessage
     data object Searching : LibraryMessage
     data object Offline : LibraryMessage
@@ -65,16 +68,25 @@ class LibraryViewModel @Inject constructor(
 
     fun setAutoCovers(enabled: Boolean) = repository.setAutoCovers(enabled)
 
-    fun addFiles(uris: List<Uri>) = launch {
-        if (uris.isEmpty()) return@launch
-        val count = uris.count { uri -> runCatching { repository.import(uri) }.getOrNull() != null }
-        messageChannel.send(LibraryMessage.Imported(count))
+    private val reportState = MutableStateFlow<ScanReport?>(null)
+    val report = reportState.asStateFlow()
+
+    fun dismissReport() {
+        reportState.value = null
     }
 
-    fun addFolder(tree: Uri) = launch {
-        val result = repository.importFolder(tree)
-        messageChannel.send(LibraryMessage.Imported(result.added, result.failed))
+    fun addFiles(uris: List<Uri>) = launch {
+        if (uris.isEmpty()) return@launch
+        val result = repository.importFiles(uris)
+        // Всё добавилось — хватит короткого сообщения, окно только мешало бы.
+        if (result.hasProblems) {
+            reportState.value = result
+        } else {
+            messageChannel.send(LibraryMessage.Imported(result.added + result.known))
+        }
     }
+
+    fun addFolder(tree: Uri) = launch { reportState.value = repository.importFolder(tree) }
 
     fun downloadMissing() = launch {
         messageChannel.send(LibraryMessage.Searching)

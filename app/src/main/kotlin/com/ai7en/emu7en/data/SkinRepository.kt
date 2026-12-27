@@ -48,7 +48,9 @@ class SkinRepository @Inject constructor(@ApplicationContext private val context
     }
 
     suspend fun entries(console: Console): List<SkinEntry> = withContext(Dispatchers.IO) {
-        val imported = directory.listFiles().orEmpty().map { FILE + it.name }
+        val imported = directory.listFiles().orEmpty()
+            .filterNot { it.name.endsWith(".bak") || it.name.endsWith(".tmp") }
+            .map { FILE + it.name }
         listOf(SkinEntry("", "Стандартные")) + imported.sorted().mapNotNull { ref ->
             val skin = read(ref) ?: return@mapNotNull null
             if (console !in skin.consoles) return@mapNotNull null

@@ -44,6 +44,22 @@ class ExampleSkinsTest {
         }
     }
 
+    /** Окно игры повторяет пропорции картинки консоли: без полос и потерянного места. */
+    @Test
+    fun screenMatchesConsole() {
+        val ratios = mapOf("gb" to 10f / 9, "gbc" to 10f / 9, "gba" to 3f / 2, "pico8" to 1f)
+        files.forEach { file ->
+            ZipFile(file).use { zip ->
+                val skin = Skin.parse(zip.getInputStream(zip.getEntry("info.json")).readBytes().decodeToString())!!
+                val expected = ratios[file.nameWithoutExtension.removePrefix("emu7en-")] ?: (4f / 3)
+                listOf(true to 0.46f, false to 2.16f).forEach { (portrait, aspect) ->
+                    val screen = skin.layout(portrait, aspect)!!.screen!!
+                    assertEquals(file.name, expected, screen.width / screen.height, 0.01f)
+                }
+            }
+        }
+    }
+
     private fun overlap(a: SkinFrame, b: SkinFrame) =
         a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
 }

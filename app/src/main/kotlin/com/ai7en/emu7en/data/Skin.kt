@@ -50,6 +50,8 @@ data class Skin(
                 "md", "genesis" -> setOf(Console.MD)
                 "ms" -> setOf(Console.SMS)
                 "gg" -> setOf(Console.GG)
+                "pce" -> setOf(Console.PCE)
+                "pico8" -> setOf(Console.PICO8)
                 else -> return null
             }
             val iphone = root.getJSONObject("representations").getJSONObject("iphone")

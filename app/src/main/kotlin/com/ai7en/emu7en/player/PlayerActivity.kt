@@ -3,6 +3,7 @@ package com.ai7en.emu7en.player
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
 import kotlinx.coroutines.flow.first
+import com.ai7en.emu7en.data.CrashLog
 import com.ai7en.emu7en.data.TurboStore
 import kotlinx.coroutines.isActive
 import androidx.compose.material.icons.rounded.Movie
@@ -217,6 +218,7 @@ class PlayerActivity : ComponentActivity() {
             val saves = savesDir()
             val rom = library.playablePath(target) ?: return@withContext getString(R.string.error_rom_missing)
             core = library.core(target.console)
+            CrashLog.playing(this@PlayerActivity, "${target.console.label} · ${core.label} · ${target.fileName}")
             val base = File(saves, RomNames.saveName(target.fileName))
             base.parentFile?.mkdirs()
             val rtc = base.path + RomNames.coreSuffix(core) + ".rtc"
@@ -374,6 +376,7 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onDestroy() {
         NativeBridge.stop()
+        CrashLog.playing(this, null)
         super.onDestroy()
     }
 
@@ -481,6 +484,9 @@ class PlayerActivity : ComponentActivity() {
         com.ai7en.emu7en.data.Console.GBA -> 5
         com.ai7en.emu7en.data.Console.GBC -> 6
         com.ai7en.emu7en.data.Console.NES -> 7
+        com.ai7en.emu7en.data.Console.PCE -> 8
+        // У RetroAchievements нет PICO-8: ноль отключает проверку достижений.
+        com.ai7en.emu7en.data.Console.PICO8 -> 0
         com.ai7en.emu7en.data.Console.SMS -> 11
         com.ai7en.emu7en.data.Console.GG -> 15
     }

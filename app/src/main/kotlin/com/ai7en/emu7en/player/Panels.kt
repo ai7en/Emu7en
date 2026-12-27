@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -264,15 +265,41 @@ fun AchievementsPanel(modifier: Modifier, onClose: () -> Unit) {
     Sheet(stringResource(R.string.ra_achievements), modifier, onClose) {
         val list = items
         if (list != null && list.isEmpty()) Text(stringResource(R.string.ra_empty))
-        list?.forEach { item ->
-            Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).plate().padding(horizontal = 16.dp, vertical = 10.dp)) {
-                Text(
-                    (if (item.unlocked) "✓ " else "") + item.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = if (item.unlocked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                )
-                Text(item.description, style = MaterialTheme.typography.bodySmall)
-                Text(stringResource(R.string.ra_points, item.points), style = MaterialTheme.typography.labelSmall)
+        var onlyLocked by remember { mutableStateOf(false) }
+        if (!list.isNullOrEmpty()) {
+            val earned = list.filter { it.unlocked }
+            Text(
+                stringResource(R.string.ra_progress, earned.size, list.size, earned.sumOf { it.points }, list.sumOf { it.points }),
+                style = MaterialTheme.typography.titleSmall,
+            )
+            androidx.compose.material3.LinearProgressIndicator(
+                progress = { earned.size.toFloat() / list.size },
+                modifier = Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(50)),
+            )
+            FilterChip(
+                selected = onlyLocked,
+                onClick = { onlyLocked = !onlyLocked },
+                label = { Text(stringResource(R.string.ra_only_locked)) },
+                modifier = Modifier.heightIn(min = 48.dp),
+            )
+            if (onlyLocked && earned.size == list.size) Text(stringResource(R.string.ra_all_done))
+        }
+        list?.filter { !onlyLocked || !it.unlocked }?.forEach { item ->
+            Row(
+                Modifier.fillMaxWidth().plate().padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BadgeImage(item.image, 56.dp)
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        (if (item.unlocked) "✓ " else "") + item.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = if (item.unlocked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(item.description, style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.ra_points, item.points), style = MaterialTheme.typography.labelSmall)
+                }
             }
         }
     }
@@ -308,7 +335,14 @@ fun RaToast(event: com.ai7en.emu7en.core.RaEvent, modifier: Modifier) {
         contentColor = MaterialTheme.colorScheme.onSurface,
         shadowElevation = 8.dp,
     ) {
-        Text(text, Modifier.padding(horizontal = 18.dp, vertical = 12.dp), style = MaterialTheme.typography.bodyMedium)
+        Row(
+            Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (event.image.isNotEmpty()) BadgeImage(event.image, 48.dp)
+            Text(text, style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }
 

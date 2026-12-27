@@ -7,7 +7,7 @@
     <string name="auto_covers">Обложки из интернета</string>
     <string name="auto_covers_hint">Имя файла игры отправляется на GitHub (libretro-thumbnails)</string>
     <string name="filter_all">Все</string>
-    <string name="empty_library">Добавьте игры: GB, GBC, GBA, NES, SNES, Mega Drive, Master System, Game Gear или .zip</string>
+    <string name="empty_library">Добавьте игры: GB, GBC, GBA, NES, SNES, Mega Drive, Master System, Game Gear, PC Engine или .zip</string>
     <string name="imported">Добавлено игр: %1$d</string>
     <string name="play">Играть</string>
     <string name="choose_cover">Своя обложка</string>
@@ -185,6 +185,9 @@
     <string name="ra_achievements">Достижения</string>
     <string name="ra_empty">Список пуст: игра не опознана, достижений нет или вы не вошли в аккаунт</string>
     <string name="ra_points">%1$d оч.</string>
+    <string name="ra_progress">Получено %1$d из %2$d · %3$d из %4$d оч.</string>
+    <string name="ra_only_locked">Только неполученные</string>
+    <string name="ra_all_done">Все достижения получены</string>
     <string name="ra_unlocked_toast">Достижение: %1$s</string>
     <string name="ra_loaded">Достижения: %1$d из %2$d, очки %3$d из %4$d</string>
     <string name="ra_no_set">У игры нет достижений</string>
@@ -229,7 +232,6 @@
     <string name="folder_back">Вернуть в память приложения</string>
     <string name="error_rom_missing">Файл игры недоступен. Добавь папку с играми заново.</string>
     <string name="importing">Добавляю игры: %1$d</string>
-    <string name="imported_failed">Добавлено игр: %1$d, не удалось прочитать: %2$d</string>
     <string name="icon_size">Размер иконок</string>
     <string name="icon_size_value">Размер иконок: %1$d%%</string>
     <string name="icons_bigger">Увеличить иконки</string>
@@ -242,6 +244,7 @@
     <string name="core_delete">Удалить</string>
     <string name="core_delete_named">Удалить ядро %1$s</string>
     <string name="core_from_file">Добавить из файла</string>
+    <string name="core_only_file">На сервере libretro нет — добавьте из файла</string>
     <string name="core_choose_file">Выбрать файл</string>
     <string name="core_warning">Ядро — это программа с правами всего приложения: ей доступны твои файлы и сохранённые входы. Добавляй ядра только из надёжных источников.</string>
     <string name="core_added">Добавлено: %1$s</string>
@@ -252,4 +255,26 @@
     <string name="core_browser">Открыть в браузере</string>
     <string name="core_browser_named">Скачать ядро %1$s в браузере</string>
     <string name="core_error_file">Не подходит: нужно ядро arm64 из знакомых приложению (.so или .zip).</string>
+    <string name="scan_title">Добавление игр</string>
+    <string name="scan_added">Новых: %1$d, уже были в библиотеке: %2$d</string>
+    <string name="scan_empty_archive">Архивы без игр: %1$d</string>
+    <string name="scan_not_sega">Файлы .md без заголовка Sega: %1$d</string>
+    <string name="scan_not_cart">Картинки .p8.png, не похожие на картридж PICO-8: %1$d</string>
+    <string name="scan_too_big">Слишком большие (больше 64 МБ): %1$d</string>
+    <string name="scan_unreadable">Не удалось прочитать: %1$d</string>
+    <string name="scan_more">и ещё %1$d</string>
+    <string name="scan_other">Незнакомые типы файлов: %1$d</string>
+    <string name="scan_no_extension">без расширения</string>
+    <string name="scan_hint_bin">Если .bin — это игры Mega Drive, переименуй их в .md.</string>
+    <string name="scan_hint_archive">Архивы 7z и rar не читаются: распакуй или перепакуй в zip.</string>
+    <string name="scan_bad_folders">Не удалось открыть папок: %1$d</string>
+    <string name="crash_section">Журнал вылетов</string>
+    <string name="crash_hint">Записывается в crash.txt (в папке Emu7en, если она включена). Падения ядер видны на Android 11 и новее после следующего запуска. В дампе ядра есть фрагменты памяти приложения — отправляй только тем, кому доверяешь.</string>
+    <string name="crash_save">Сохранить в файл</string>
+    <string name="crash_clear">Очистить</string>
+    <string name="crash_none">Вылетов не записано</string>
+    <string name="tab_look">Вид</string>
+    <string name="tab_controls">Управление</string>
+    <string name="tab_files">Файлы</string>
+    <string name="tab_other">Прочее</string>
 </resources>

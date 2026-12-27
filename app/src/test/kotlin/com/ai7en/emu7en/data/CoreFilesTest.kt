@@ -84,7 +84,7 @@ class CoreFilesTest {
     fun serverHasEveryCore() {
         assumeTrue(System.getenv("CORE_SMOKE") == "1")
         val out = File("build/cores-check").also { it.mkdirs() }
-        Core.entries.forEach { core ->
+        Core.entries.filter { it.onServer }.forEach { core ->
             val bytes = try {
                 val connection = URL(CoreFiles.url(core)).openConnection() as HttpURLConnection
                 connection.connectTimeout = 15_000

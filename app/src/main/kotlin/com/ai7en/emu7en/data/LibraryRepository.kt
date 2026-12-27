@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.DocumentsContract
+import android.provider.OpenableColumns
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -31,6 +32,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 private const val MAX_ROM_BYTES = 64L * 1024 * 1024
+private const val MAX_CART_BYTES = 1024 * 1024
 private const val ART_WORKERS = 2
 private const val GBA_BIOS_SIZE = 16 * 1024
 private const val TITLES = "Named_Titles"
@@ -41,8 +43,11 @@ private const val LIST_TTL_MS = 7L * 24 * 60 * 60 * 1000
 /** Итог загрузки: сколько найдено, сколько нет и была ли вообще связь. */
 data class CoverResult(val loaded: Int, val missing: Int, val offline: Boolean)
 
-/** Итог добавления папки: сколько игр и сколько файлов прочитать не удалось. */
-data class FolderResult(val added: Int, val failed: Int)
+/** Что стало с одним файлом при добавлении. */
+sealed interface ImportOutcome {
+    data class Done(val game: Game, val new: Boolean) : ImportOutcome
+    data class Skipped(val reason: SkipReason) : ImportOutcome
+}
 
 /** Картинка в репозитории обложек. */
 data class CoverChoice(val system: Console, val name: String)
@@ -142,18 +147,27 @@ class LibraryRepository @Inject constructor(
     }
 
     /** Заносит игру (или первую игру из zip) в библиотеку: по ссылке [link] или копией. */
-    suspend fun import(uri: Uri, link: Boolean = false): Game? = withContext(Dispatchers.IO) {
+    suspend fun import(uri: Uri, link: Boolean = false): Game? =
+        (importOne(uri, link) as? ImportOutcome.Done)?.game
+
+    private suspend fun importOne(uri: Uri, link: Boolean): ImportOutcome = withContext(Dispatchers.IO) {
         importLock.withLock {
             val temp = File(romDir, "import.tmp")
             try {
                 // Для ссылки хватает заголовка: весь файл не читается.
+                // Если игру внутри так и не нашли, это архив без игр.
+                var reason = SkipReason.ArchiveWithoutGame
                 val name = RomStream.open(context, uri) { name, data ->
                     val head = RomStream.head(data)
-                    name.takeIf {
-                        RomNames.looksValid(name, head) &&
-                            (link || temp.outputStream().use { RomStream.copy(head, data, it, MAX_ROM_BYTES) })
+                    when {
+                        !RomNames.looksValid(name, head) -> null.also {
+                            reason = if (name.endsWith(".md", ignoreCase = true)) SkipReason.NotSega else SkipReason.NotCart
+                        }
+                        !link && !temp.outputStream().use { RomStream.copy(head, data, it, MAX_ROM_BYTES) } ->
+                            null.also { reason = SkipReason.TooBig }
+                        else -> name
                     }
-                } ?: return@withLock null
+                } ?: return@withLock ImportOutcome.Skipped(reason)
                 val existing = dao.byFileName(name)
                 val path = when {
                     link -> uri.toString()
@@ -167,10 +181,14 @@ class LibraryRepository @Inject constructor(
                         // Повторное добавление папки освобождает место, занятое прежней копией.
                         if (link) ownCopy(existing.path)?.delete()
                     }
-                    return@withLock dao.byId(existing.id)
+                    return@withLock ImportOutcome.Done(dao.byId(existing.id) ?: existing, new = false)
                 }
                 val id = dao.insert(Game(fileName = name, path = path))
-                dao.byId(id)?.also { if (autoCovers.value) artQueue.trySend(it.id) }
+                val game = dao.byId(id) ?: throw IOException("game not saved")
+                // Этикетка картриджа берётся из самого файла: сеть и настройка обложек не нужны.
+                if (game.console == Console.PICO8) adoptArt(game, ArtKind.Cover)
+                if (autoCovers.value) artQueue.trySend(game.id)
+                ImportOutcome.Done(game, new = true)
             } finally {
                 temp.delete()
             }
@@ -196,18 +214,47 @@ class LibraryRepository @Inject constructor(
     }
 
     /** Идёт на своём scope: уход с экрана не обрывает добавление. */
-    suspend fun importFolder(tree: Uri): FolderResult = scope.async {
+    suspend fun importFolder(tree: Uri): ScanReport = adding { log -> scanFolder(tree, log) }
+
+    /** Отдельные файлы, выбранные пользователем. */
+    suspend fun importFiles(uris: List<Uri>): ScanReport = adding { log ->
+        uris.forEach { uri ->
+            val name = displayName(uri)
+            if (log.accepts(name)) addOne(uri, name, link = false, log)
+        }
+    }
+
+    private suspend fun adding(block: suspend (ScanLog) -> Unit): ScanReport = scope.async {
         folderLock.withLock {
             progressState.value = 0
             try {
-                scanFolder(tree)
+                ScanLog().also { block(it) }.report()
             } finally {
                 progressState.value = null
             }
         }
     }.await()
 
-    private suspend fun scanFolder(tree: Uri): FolderResult {
+    private fun displayName(uri: Uri): String = runCatching {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { if (it.moveToFirst()) it.getString(0) else null }
+    }.getOrNull() ?: uri.lastPathSegment.orEmpty()
+
+    private suspend fun addOne(uri: Uri, name: String, link: Boolean, log: ScanLog) {
+        runCatching { importOne(uri, link) }
+            .onSuccess { outcome ->
+                when (outcome) {
+                    is ImportOutcome.Done -> {
+                        log.game(outcome.game.console, outcome.new)
+                        progressState.value = log.found
+                    }
+                    is ImportOutcome.Skipped -> log.skip(outcome.reason, name)
+                }
+            }
+            .onFailure { log.skip(SkipReason.Unreadable, name) }
+    }
+
+    private suspend fun scanFolder(tree: Uri, log: ScanLog) {
         val link = runCatching {
             context.contentResolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }.isSuccess
@@ -217,10 +264,8 @@ class LibraryRepository @Inject constructor(
             DocumentsContract.Document.COLUMN_DISPLAY_NAME,
             DocumentsContract.Document.COLUMN_MIME_TYPE,
         )
-        var added = 0
-        var failed = 0
         while (pending.isNotEmpty()) {
-            val files = mutableListOf<Uri>()
+            val files = mutableListOf<Pair<Uri, String>>()
             val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, pending.removeFirst())
             // Сначала весь список папки: курсор не держится открытым, пока читаются игры.
             runCatching {
@@ -230,19 +275,14 @@ class LibraryRepository @Inject constructor(
                         val name = cursor.getString(1).orEmpty()
                         if (cursor.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR) {
                             pending.add(id)
-                        } else if (RomNames.console(name) != null || name.endsWith(".zip", ignoreCase = true)) {
-                            files.add(DocumentsContract.buildDocumentUriUsingTree(tree, id))
+                        } else if (log.accepts(name)) {
+                            files.add(DocumentsContract.buildDocumentUriUsingTree(tree, id) to name)
                         }
                     }
                 }
-            }.onFailure { failed++ }
-            files.forEach { uri ->
-                runCatching { import(uri, link) }
-                    .onSuccess { if (it != null) progressState.value = ++added }
-                    .onFailure { failed++ }
-            }
+            }.onFailure { log.badFolder() }
+            files.forEach { (uri, name) -> addOne(uri, name, link, log) }
         }
-        return FolderResult(added, failed)
     }
 
     suspend fun game(id: Long): Game? = dao.byId(id)
@@ -335,9 +375,22 @@ class LibraryRepository @Inject constructor(
         val folder = artFolder(game.console, kind)
         val names = listOf(game.fileName, RomNames.baseName(game.fileName))
         val file = names.flatMap { name -> LOCAL_ART.map { File(folder, "$name.$it") } }.firstOrNull { it.isFile }
-            ?: return false
+            ?: return kind == ArtKind.Cover && adoptCartLabel(game)
         setArt(game.id, kind, file.path, custom = true)
         return true
+    }
+
+    private suspend fun adoptCartLabel(game: Game): Boolean {
+        if (game.console != Console.PICO8 || !game.fileName.endsWith(".p8.png", ignoreCase = true)) return false
+        val label = runCatching {
+            val bytes = if (game.path.startsWith(CONTENT)) {
+                RomStream.open(context, Uri.parse(game.path)) { _, data -> readLimited(data, MAX_CART_BYTES) }
+            } else {
+                File(game.path).inputStream().use { readLimited(it, MAX_CART_BYTES) }
+            }
+            bytes?.let(CartLabel::png)
+        }.getOrNull() ?: return false
+        return storeArt(game.id, ArtKind.Cover, label, custom = false)
     }
 
     private suspend fun setArt(id: Long, kind: ArtKind, path: String, custom: Boolean) {
@@ -402,6 +455,7 @@ class LibraryRepository @Inject constructor(
 
     /** Сначала точные имена, затем поиск по списку файлов репозитория. */
     private fun fetchThumbnail(game: Game, kind: ArtKind): ByteArray? {
+        if (!game.console.hasThumbnails) return null
         for (system in game.console.thumbnailFallbacks) {
             for (name in RomNames.thumbnailCandidates(game.fileName)) {
                 image(system, kind, name)?.let { return it }
@@ -462,7 +516,7 @@ class LibraryRepository @Inject constructor(
 
     /** Варианты обложек для ручного выбора. Без связи бросает IOException. */
     suspend fun coverChoices(console: Console, query: String): List<CoverChoice> = withContext(Dispatchers.IO) {
-        console.thumbnailFallbacks.flatMap { system ->
+        console.thumbnailFallbacks.filter { it.hasThumbnails }.flatMap { system ->
             CoverIndex.search(names(system, ArtKind.Cover), query).map { CoverChoice(system, it) }
         }
     }
